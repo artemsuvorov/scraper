@@ -1,0 +1,45 @@
+"""
+Abstract base for all scrapers.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from abc import ABC, abstractmethod
+from typing import Optional
+import aiohttp
+
+from src.core.models import Job
+
+
+logger = logging.getLogger(__name__)
+
+
+class BaseScraper(ABC):
+    company_name: str = ""
+
+    def __init__(self, config: Optional[dict] = None):
+        self.config = config or {}
+        self.max_retries = 3
+        self.retry_delay = 2  # seconds
+
+    @abstractmethod
+    async def scrape(self, session: aiohttp.ClientSession) -> list[Job]:
+        """Fetch and parse job listings. Must be implemented."""
+        ...
+
+    async def _retry_get(self, session: aiohttp.ClientSession, url: str, **kwargs) -> aiohttp.ClientResponse:
+        """GET with retry logic."""
+        last_exc = None
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                resp = await session.get(url, **kwargs)
+                resp.raise_for_status()
+                return resp
+            except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+                last_exc = exc
+                logger.warning(f"Attempt {attempt}/{self.max_retries} for {url} failed: {exc}")
+                if attempt < self.max_retries:
+                    await asyncio.sleep(self.retry_delay * attempt)
+        raise last_exc  # type: ignore

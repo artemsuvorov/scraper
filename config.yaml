@@ -1,0 +1,30 @@
+pipeline:
+  stages:
+    - type: scrapers
+      scrapers:
+        - class: src.scrapers.ubisoft.UbisoftScraper
+          config: { company_id: "Ubisoft2" }
+        - class: src.scrapers.ea.EAScraper
+          config: { use_playwright: true }
+
+    - type: dedup
+
+    - type: filter
+      config:
+        include_keywords:
+          - "engine"
+          - "gameplay"
+          - "c++"
+          - "unreal"
+        exclude_keywords:
+          - "senior"
+          - "lead"
+          - "principal"
+          - "director"
+        locations: []
+        seniority: null
+
+    # Plug in later:
+    # - type: llm_score
+    #   config:
+    #     profile: "path/to/profile.json"

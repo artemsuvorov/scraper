@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from src.core.models import Job
+from src.models.job import Job
 from typing import Optional, Dict
 
 

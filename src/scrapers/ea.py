@@ -9,7 +9,7 @@ from typing import Optional
 import aiohttp
 
 from .base import BaseScraper
-from src.core.models import Job
+from src.models.job import Job
 
 
 logger = logging.getLogger(__name__)

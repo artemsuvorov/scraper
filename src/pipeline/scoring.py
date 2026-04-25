@@ -1,5 +1,5 @@
 from .stage import Stage
-from src.core.models import Job
+from src.models.job import Job
 
 
 class ScoringStage(Stage):

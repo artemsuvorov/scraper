@@ -1,6 +1,6 @@
 from .stage import Stage
 from src.core.dedup import deduplicate
-from src.core.models import Job
+from src.models.job import Job
 from typing import Optional, Dict
 
 

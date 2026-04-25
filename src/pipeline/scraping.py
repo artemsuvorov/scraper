@@ -4,7 +4,7 @@ from typing import Callable, Optional, Dict
 import aiohttp
 
 from .stage import Stage
-from src.core.models import Job
+from src.models.job import Job
 from src.scrapers.loader import load_scraper
 
 
@@ -15,13 +15,17 @@ class ScrapingStage(Stage):
     def __init__(
         self,
         scraper_configs: list[dict],
+        try_fetch_descriptions: bool = True,
         progress_callback: Optional[Callable[[str, int], None]] = None,
     ):
         self.scrapers = []
         self.last_counts: Dict[str, int] = {}
+        self.try_fetch_descriptions = try_fetch_descriptions
         self.progress_callback = progress_callback
         for cfg in scraper_configs:
             scraper = load_scraper(cfg["class"], cfg.get("config", {}))
+            scraper.try_fetch_descriptions = try_fetch_descriptions
+            scraper.progress_callback = progress_callback
             self.scrapers.append(scraper)
 
     async def run(self, jobs: list[Job] = None) -> list[Job]:

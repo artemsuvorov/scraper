@@ -10,7 +10,7 @@ from typing import Any
 import aiohttp
 
 from .base import BaseScraper
-from src.core.models import Job
+from src.models.job import Job
 
 
 logger = logging.getLogger(__name__)
@@ -35,6 +35,7 @@ class UbisoftScraper(BaseScraper):
         offset = 0
         total = None
 
+        # Phase 1: fetch all postings
         while True:
             url = f"{self.base_url}?limit={PAGE_SIZE}&offset={offset}"
             logger.info(f"Fetching {url}")
@@ -56,8 +57,53 @@ class UbisoftScraper(BaseScraper):
 
             await asyncio.sleep(RATE_LIMIT)  # be polite
 
+        # Phase 2: optionally fetch descriptions
+        if self.try_fetch_descriptions and jobs:
+            logger.info(f"Fetching descriptions for {len(jobs)} jobs...")
+            company_id = self.company_id
+            semaphore = asyncio.Semaphore(self.config.get("max_detail_concurrency", 5))
+            tasks = []
+
+            for job in jobs:
+                tasks.append(self._fetch_and_set_description(session, job, company_id, semaphore))
+
+            # Optionally notify progress (description fetches as sub-tasks)
+            if self.progress_callback:
+                await self.progress_callback(f"{self.company_name}: descriptions starting", len(jobs))
+
+            # Run concurrently, handle per-task failures
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+            for res in results:
+                if isinstance(res, Exception):
+                    logger.warning(f"Description fetch failed: {res}")
+
+            if self.progress_callback:
+                await self.progress_callback(f"{self.company_name}: descriptions done", len(jobs))
+
         logger.info(f"Ubisoft: scraped {len(jobs)} jobs")
         return jobs
+
+    async def _fetch_and_set_description(self, session, job: Job, company_id: str, semaphore: asyncio.Semaphore):
+        detail_url = f"https://api.smartrecruiters.com/v1/companies/{company_id}/postings/{job.url.rsplit('/', 1)[-1]}"
+        async with semaphore:
+            try:
+                resp = await self._retry_get(session, detail_url)
+                text = await resp.text()
+                detail = await resp.json(content_type=None)  # parse even if not application/json
+            except Exception as e:
+                logger.warning(f"Failed to get description for {job.title}: {e}")
+                return
+
+            # detail should be a dict, but guard
+            if not isinstance(detail, dict):
+                logger.warning(f"Unexpected response for {job.title}: {type(detail)}")
+                return
+
+            sections = detail.get("jobAd", {}).get("sections", {})
+            if sections:
+                job.description = "\n".join(
+                    f"{s.get('title','')}: {s.get('text','')}" for s in sections.values()
+                )
 
     def _parse_posting(self, raw: dict[str, Any]) -> Job | None:
         try:

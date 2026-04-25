@@ -1,6 +1,6 @@
 from .stage import Stage
 from src.core.filters import FilterConfig
-from src.core.models import Job
+from src.models.job import Job
 from typing import Dict, Optional
 
 

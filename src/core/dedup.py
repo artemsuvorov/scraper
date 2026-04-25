@@ -2,7 +2,7 @@
 Remove duplicate jobs.
 """
 
-from .models import Job
+from src.models.job import Job
 
 
 def deduplicate(jobs: list[Job]) -> list[Job]:

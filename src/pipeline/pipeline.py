@@ -1,7 +1,7 @@
 import logging
 
 from typing import Optional, Tuple, List, Dict, Callable
-from src.core.models import Job
+from src.models.job import Job
 from src.pipeline.stage import Stage
 from src.pipeline.scraping import ScrapingStage
 from src.pipeline.deduping import DedupingStage
@@ -28,7 +28,15 @@ class Pipeline:
         for stage_cfg in config:
             stage_type = stage_cfg["type"]
             if stage_type == "scrapers":
-                stages.append(ScrapingStage(stage_cfg.get("scrapers", []), progress_callback=progress_callback))
+                scraper_configs = stage_cfg.get("scrapers", [])
+                try_fetch_descriptions = stage_cfg.get("try_fetch_descriptions", True)
+                stages.append(
+                    ScrapingStage(
+                        scraper_configs=scraper_configs,
+                        try_fetch_descriptions=try_fetch_descriptions,
+                        progress_callback=progress_callback
+                    )
+                )
             elif stage_type == "dedup":
                 stages.append(DedupingStage())
             elif stage_type == "filter":

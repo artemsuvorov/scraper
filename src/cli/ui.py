@@ -52,7 +52,7 @@ def make_progress_callback(progress: Progress) -> callable:
             scraper_tasks[name] = tid
         else:
             tid = scraper_tasks[name]
-        progress.update(tid, description=f"Scraping {name} – found {count} jobs")
+        progress.update(tid, description=f"Scraping {name} - found {count} jobs")
 
     return update
 

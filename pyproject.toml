@@ -12,3 +12,17 @@ dependencies = [
 
 [project.scripts]
 scrapper = "src.main:app"
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8",
+    "pytest-asyncio",
+    "aioresponses>=0.7",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = [
+    "integration: marks tests that hit real external APIs (skipped by default)",
+]

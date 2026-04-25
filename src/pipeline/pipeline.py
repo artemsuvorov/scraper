@@ -19,6 +19,17 @@ class Pipeline:
     ):
         self.stages = self._build_stages(pipeline_config, progress_callback)
 
+    @classmethod
+    def from_stages(
+        cls, stages: List[Stage],
+        progress_callback: Optional[Callable[[str, int], None]] = None,
+    ) -> "Pipeline":
+        """Create a Pipeline directly from a list of Stage objects (useful for testing)."""
+        instance = cls.__new__(cls)
+        instance.stages = stages
+        instance.progress_callback = progress_callback
+        return instance
+
     def _build_stages(
         self,
         config: list[dict],

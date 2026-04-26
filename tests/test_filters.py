@@ -154,7 +154,7 @@ def test_include_matches_despite_empty_description_and_tags():
 # --- Multiple includes: OR logic ---
 def test_multiple_includes_matches_any():
     job = Job(title="Game Designer", company="A", location="L", url="...", description="")
-    cfg = FilterConfig({"include_whole_words": ["game", "designer"]})
+    cfg = FilterConfig({"include_full_keywords": ["game", "designer"]})
     result = cfg.evaluate(job)
     assert result.passed
 

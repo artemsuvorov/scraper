@@ -37,7 +37,7 @@ def test_job_dedup_key_url_fallback_when_source_id_none():
 def test_job_dedup_key_url_fallback_when_source_id_empty_string():
     """Empty source_id falls back to URL (treat empty as missing)."""
     job = Job(title="X", company="Y", location="Z", url="http://u", source_id="")
-    assert job.dedup_key() == "http://u"   # depends on your implementation – check
+    assert job.dedup_key() == "http://u"   # depends on your implementation - check
 
 def test_job_description_default_none():
     job = Job(title="T", company="C", location="L", url="http://x")

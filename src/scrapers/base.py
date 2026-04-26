@@ -11,6 +11,7 @@ from typing import Optional
 import aiohttp
 
 from src.models.job import Job
+from src.core.filters import FilterConfig
 
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,15 @@ class BaseScraper(ABC):
     async def scrape(self, session: aiohttp.ClientSession) -> list[Job]:
         """Fetch and parse job listings. Must be implemented."""
         ...
+
+    def apply_prefilter(self, filter: dict) -> None:
+        """Optional: convert filter criteria into search parameters for the scraper."""
+        pass
+
+    @property
+    def requires_session(self) -> bool:
+        """Return True if the scraper needs an aiohttp.ClientSession (default)."""
+        return True
 
     @property
     def default_headers(self):

@@ -33,34 +33,40 @@ Built for hackers, job seekers, and anyone who wants to cut through the noise of
 ## Configuration
 
 The tool is driven by a single YAML configuration file (default: config.yaml).
+You can define global filters that are reused by multiple pipeline stages using YAML anchors.
 A minimal config that scrapes Ubisoft and filters for C++ related roles looks like this:
 
 ```yaml
+filters:
+  cpp_roles: &cpp_roles
+    include_keywords: ["c++"]
+    include_full_keywords: ["unreal", "gameplay", "engineer", "programmer"]
+    exclude_keywords: ["senior"]
+    locations: []
+    seniority: ["junior", "middle", "unknown"]
+
 pipeline:
   stages:
+    - type: prefilter
+      filter: cpp_roles          # forward this to scrapers that can use it
+
     - type: scrapers
       scrapers:
         - class: src.scrapers.ubisoft.UbisoftScraper
           config: {}
+        - class: src.scrapers.ea.EAScraper
+          config: {}
       try_fetch_descriptions: true
 
     - type: dedup
-
-    - type: filter
-      config:
-        include_keywords:
-          - "c++"
-        include_full_keywords:
-          - "unreal"
-          - "gameplay"
-        exclude_keywords:
-          - "senior"
-        locations:
-          - "montreal"
-        seniority:
-          - "junior"
-          - "mid"
+    - type: postfilter
+      filter: cpp_roles          # post‑filter with the same rules
 ```
+
+* Global filters (`filters:`) hold reusable search criteria.
+* `prefilter` stage makes those criteria available to scrapers that support query‑time filtering (like EA). Ubisoft ignores it.
+* `postfilter` stage applies the same (or a different) filter after scraping and deduplication.
+* Scraper‑specific options stay inside each scraper's `config` block.
 
 Full configuration with all available options can be found in the `config.yaml` file in this repository.
 
@@ -144,17 +150,18 @@ scrapper search --explain
 
 ## Pipeline
 
-The tool processes jobs through a series of stages. The default pipeline is:
+The tool processes jobs through a series of stages. With the two‑phase filtering setup the pipeline looks like:
 
 ```text
-[ Scrapers ]  --->  [ Deduplication ]  --->  [ Filtering ]
+[ Pre‑filter ]  --->  [ Scrapers ]  --->  [ Deduplication ]  --->  [ Post-Filter ]
 ```
 
-* Scrapers: Run concurrently, each returning normalised Job objects.
-* Deduplication: Removes duplicate jobs based on source_id or URL, keeping the first occurrence.
-* Filtering: Applies the user's include/exclude, location, and seniority rules; attaches a FilterResult with detailed match information.
+* **Pre‑filter**: Carries a filter configuration forward to scrapers that can use it for query‑time filtering (e.g., EA's `keywords` parameter).
+* **Scrapers**: Run concurrently, each returning normalised `Job` objects.
+* **Deduplication**: Removes duplicate jobs based on `source_id` or URL, keeping the first occurrence.
+* **Post-filter**: Applies the user's include/exclude, location, and seniority rules; attaches a FilterResult with detailed match information.
 
-Future stages (already prepared as hooks) include llm_score and telegram_output.
+Future stages (already prepared as hooks) include `llm_score` and `telegram_output`.
 
 
 ## Testing
@@ -173,17 +180,20 @@ In the root directory:
 pytest
 ```
 
-This runs all tests that do not touch the internet. It covers filtering logic, deduplication, the pipeline, CLI, and reason generation.
+This runs all tests that do not touch the internet. It covers filtering logic, deduplication, the pipeline, CLI, reason generation, and mocked scraper parsing (including EA’s job card extraction).
 
 ### Integration tests (live API, skipped by default)
 
-Integration tests verify that the real Ubisoft API still returns the expected data structure. They are marked with `@pytest.mark.integration` and are skipped during normal runs.
+Integration tests verify that the real Ubisoft API and EA careers page still return the expected data structures. They are marked with `@pytest.mark.integration` and are skipped during normal runs.
 
 To include them:
 
 ```bash
 pytest --run-integration
 ```
+
+* **Ubisoft**: hits the public SmartRecruiters listing endpoint.
+* **EA**: launches a headless Chromium browser, performs a pre‑filtered search (slow but limited to a few pages). Its max_pages limit keeps runtime acceptable.
 
 These tests should be run periodically (e.g., via a scheduled GitHub Actions workflow) to catch breaking changes in the scrapers' external APIs.
 
@@ -192,12 +202,12 @@ These tests should be run periodically (e.g., via a scheduled GitHub Actions wor
 
 ### Adding a new scraper
 
-1. Create a new class in src/scrapers/ that inherits from BaseScraper.
-2. Implement the async scrape(session) -> list[Job] method.
+1. Create a new class in `src/scrapers/` that inherits from BaseScraper.
+2. Implement the `async scrape(session) -> list[Job]` method.
 3. Add the full dotted path to the scrapers list in your config:
 
     ```yaml
-    - class: src.scrapers.ea.EAScraper
+    - class: src.scrapers.paradox.ParadoxIntScraper
       config: 
         # You can pass your settings here ...
     ```

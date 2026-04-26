@@ -19,6 +19,9 @@ test = [
     "pytest-asyncio",
     "aioresponses>=0.7",
 ]
+playwright = [
+    "playwright>=1.40"
+]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

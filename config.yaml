@@ -1,40 +1,30 @@
+filters:
+  unreal_filter: &unreal_filter
+    include_keywords: [ "unreal", ]
+  cpp_filter: &cpp_filter
+    include_keywords: [ "c++", ]
+    include_full_keywords: [ "engineer", "developer", "programmer", "gameplay", "engine", "unreal", ]
+    #exclude_keywords: [ "artist", "designer", ]
+    #exclude_full_keywords: []
+    seniority: [ "unknown", "middle", "junior", "intern", ]
+    locations: []
+
 pipeline:
   stages:
-    - type: scrapers
+    - type: prefilter
+      filter: cpp_filter
+      
+    - type: scrape
       scrapers:
         - class: src.scrapers.ubisoft.UbisoftScraper
-          config: { company_id: "Ubisoft2" }
+          config: {}
         - class: src.scrapers.ea.EAScraper
-          config: { use_playwright: true }
+          config: {}
       try_fetch_descriptions: true
 
-    - type: dedup
-
-    - type: filter
-      config:
-        include_keywords:
-          - "c++"
-        include_full_keywords:
-          - "engineer"
-          - "developer"
-          - "programmer"
-          - "gameplay"
-          - "engine"
-          - "unreal"
-        exclude_keywords:
-          - "principal"
-          - "director"
-          - "architect"
-          - "artist"
-          - "designer"
-        exclude_full_keywords:
-          - "lead"
-        seniority:
-          - unknown
-          - middle
-          - junior
-          - intern
-        locations: []
+    - type: deduplicate
+    - type: postfilter
+      filter: cpp_filter
 
     # Plug in later:
     # - type: llm_score

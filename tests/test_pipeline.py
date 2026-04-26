@@ -2,7 +2,8 @@ import pytest
 from unittest.mock import AsyncMock
 from src.models.job import Job
 from src.core.filters import FilterConfig
-from src.pipeline.filtering import FilteringStage
+from src.pipeline.prefiltering import PreFilteringStage
+from src.pipeline.postfiltering import PostFilteringStage
 from src.pipeline.deduping import DedupingStage
 from src.pipeline.pipeline import Pipeline
 
@@ -14,7 +15,7 @@ class MockScraperStage:
         self.progress_callback = None
 
     async def run(self, jobs=None):
-        if self.progress_callback:
+        if callable(self.progress_callback):
             await self.progress_callback(self.company_name, len(self.jobs))
         return self.jobs
 
@@ -37,7 +38,7 @@ async def test_pipeline_runs_all_scrapers(mock_scraper_stage_factory):
     scraping = mock_scraper_stage_factory(combined, "MultiScraper")
 
     pipeline = Pipeline.from_stages([
-        scraping, DedupingStage(), FilteringStage({})
+        scraping, DedupingStage(), PostFilteringStage({})
     ])
     jobs, summaries = await pipeline.run()
     assert len(jobs) == 2
@@ -56,7 +57,7 @@ async def test_pipeline_handles_scraper_failure(mock_scraper_stage_factory):
     combined_stage = mock_scraper_stage_factory([good_job], "Combined")
 
     pipeline = Pipeline.from_stages([
-        combined_stage, DedupingStage(), FilteringStage({})
+        combined_stage, DedupingStage(), PostFilteringStage({})
     ])
     jobs, _ = await pipeline.run()
     assert len(jobs) == 1
@@ -69,7 +70,7 @@ async def test_pipeline_dedup_and_filter(mock_scraper_stage_factory):
     job3 = Job(title="Designer", company="Ubi", location="A", url="u3", source_id="2")
     scraper = mock_scraper_stage_factory([job1, job2, job3], "Ubi")
     pipeline = Pipeline.from_stages([
-        scraper, DedupingStage(), FilteringStage({"include_keywords": ["c++"]})
+        scraper, DedupingStage(), PostFilteringStage({"include_keywords": ["c++"]})
     ])
     jobs, _ = await pipeline.run()
     assert len(jobs) == 1
@@ -95,7 +96,7 @@ async def test_pipeline_summaries_include_all_stages(mock_scraper_stage_factory)
     """Each stage that provides a summary should appear; dedup currently doesn't."""
     job = Job(title="J", company="C", location="L", url="u")
     scraper = mock_scraper_stage_factory([job], "MyScraper")
-    pipeline = Pipeline.from_stages([scraper, DedupingStage(), FilteringStage({})])
+    pipeline = Pipeline.from_stages([scraper, DedupingStage(), PostFilteringStage({})])
     _, summaries = await pipeline.run()
     # Dedup may not produce a summary; we expect at least scraper and filter summaries
     assert len(summaries) == 2

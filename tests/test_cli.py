@@ -10,11 +10,12 @@ runner = CliRunner()
 
 
 BASIC_CONFIG = {
+    "filters": {},
     "pipeline": {
         "stages": [
-            {"type": "scrapers", "scrapers": []},  # no scrapers → zero jobs
-            {"type": "dedup"},
-            {"type": "filter", "config": {}},
+            {"type": "scrape", "scrapers": []},
+            {"type": "deduplicate"},
+            {"type": "postfilter", "filter": {}},
         ]
     }
 }
@@ -88,10 +89,11 @@ def test_search_explain_with_single_job(monkeypatch, tmp_path):
     monkeypatch.setattr(Pipeline, "run", mock_run)
 
     config = {
+        "filters": {},
         "pipeline": {"stages": [
-            {"type": "scrapers", "scrapers": []},  # not used due to mock
-            {"type": "dedup"},
-            {"type": "filter", "config": {}}
+            {"type": "scrape", "scrapers": []},  # not used due to mock
+            {"type": "deduplicate"},
+            {"type": "postfilter", "filter": {}}
         ]}
     }
     config_file = tmp_path / "config.yaml"

@@ -4,6 +4,7 @@ from typing import Callable, Optional, Dict
 import aiohttp
 
 from .stage import Stage
+from src.core.filters import FilterConfig
 from src.models.job import Job
 from src.scrapers.loader import load_scraper
 
@@ -15,6 +16,7 @@ class ScrapingStage(Stage):
     def __init__(
         self,
         scraper_configs: list[dict],
+        prefilter_configs: FilterConfig = None,
         try_fetch_descriptions: bool = True,
         progress_callback: Optional[Callable[[str, int], None]] = None,
     ):
@@ -27,6 +29,10 @@ class ScrapingStage(Stage):
             scraper.try_fetch_descriptions = try_fetch_descriptions
             scraper.progress_callback = progress_callback
             self.scrapers.append(scraper)
+        if prefilter_configs:
+            for scraper in self.scrapers:
+                if hasattr(scraper, "apply_prefilter"):
+                    scraper.apply_prefilter(prefilter_configs)
 
     async def run(self, jobs: list[Job] = None) -> list[Job]:
         """Fetch jobs from all configured scrapers. Ignores incoming jobs."""
@@ -46,7 +52,7 @@ class ScrapingStage(Stage):
 
     async def _scrape_one(self, scraper, session: aiohttp.ClientSession) -> list[Job]:
         jobs = await scraper.scrape(session)
-        if self.progress_callback:
+        if callable(self.progress_callback):
             await self.progress_callback(scraper.company_name, len(jobs))
         return jobs
 

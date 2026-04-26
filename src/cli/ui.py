@@ -190,12 +190,13 @@ async def run_pipeline(
     fmt: str = "json",
 ):
     cfg = load_config(config_path)
-    pipeline_config = cfg["pipeline"]["stages"]
+    global_filters = cfg["filters"]
+    pipeline_config = cfg["pipeline"]
 
     progress = create_progress()
     progress_cb = make_progress_callback(progress)
 
-    pipeline = Pipeline(pipeline_config, progress_callback=progress_cb)
+    pipeline = Pipeline(pipeline_config, global_filters, progress_callback=progress_cb)
 
     with progress:
         jobs, stage_summaries = await pipeline.run()

@@ -24,11 +24,13 @@ RATE_LIMIT = 1.0  # seconds between requests
 class UbisoftScraper(BaseScraper):
     company_name = "Ubisoft"
 
-    def __init__(self, config: Optional[dict] = None):
+    def __init__(self, config: Optional[dict] = None, try_fetch_descriptions: bool = True, progress_callback=None):
         super().__init__(config)
         # default to known working ID, allow override via config
         self.company_id = self.config.get("company_id", UBISOFT_COMPANY_ID)
         self.base_url = f"https://api.smartrecruiters.com/v1/companies/{self.company_id}/postings"
+        self.max_detail_concurrency = self.config.get("max_detail_concurrency", 5)
+        self.try_fetch_descriptions = getattr(self, 'try_fetch_descriptions', False)
 
     async def scrape(self, session: aiohttp.ClientSession) -> list[Job]:
         jobs = []
@@ -61,14 +63,14 @@ class UbisoftScraper(BaseScraper):
         if self.try_fetch_descriptions and jobs:
             logger.info(f"Fetching descriptions for {len(jobs)} jobs...")
             company_id = self.company_id
-            semaphore = asyncio.Semaphore(self.config.get("max_detail_concurrency", 5))
+            semaphore = asyncio.Semaphore(self.max_detail_concurrency)
             tasks = []
 
             for job in jobs:
                 tasks.append(self._fetch_and_set_description(session, job, company_id, semaphore))
 
             # Optionally notify progress (description fetches as sub-tasks)
-            if self.progress_callback:
+            if callable(self.progress_callback):
                 await self.progress_callback(f"{self.company_name}: descriptions starting", len(jobs))
 
             # Run concurrently, handle per-task failures
@@ -77,7 +79,7 @@ class UbisoftScraper(BaseScraper):
                 if isinstance(res, Exception):
                     logger.warning(f"Description fetch failed: {res}")
 
-            if self.progress_callback:
+            if callable(self.progress_callback):
                 await self.progress_callback(f"{self.company_name}: descriptions done", len(jobs))
 
         logger.info(f"Ubisoft: scraped {len(jobs)} jobs")
